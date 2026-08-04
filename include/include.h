@@ -21,52 +21,64 @@
  * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
  * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
  * POSSIBILITY OF SUCH DAMAGE.
-*/
+ */
 
-#ifndef __NU_INCLUDE_H
-#define __NU_INCLUDE_H
+#ifndef NU_INCLUDE_H
+#define NU_INCLUDE_H
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <signal.h>
-#include <time.h>
-#include <string.h>
-#include <errno.h>
-#include <ctype.h>
-#include <limits.h>
-#include <fcntl.h>
-#include <fcntl.h>
-#include <ifaddrs.h>
-#include <unistd.h>
-#include <stdbool.h>
-#include <inttypes.h>
-#include <poll.h>
-#include <stdarg.h>
-#include <getopt.h>
-#include <netdb.h>
-
-#include <sys/socket.h>
-#include <sys/random.h>
-#include <sys/ioctl.h>
 #include <sys/types.h>
+#include <sys/param.h>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
 #include <sys/time.h>
-#include <arpa/inet.h>
-#include <net/if.h>
 
+#include <net/if.h>
 #include <netinet/in.h>
+#include <netinet/in_systm.h>
 #include <netinet/ip.h>
 #include <netinet/ip6.h>
 
-#ifdef __LINUX
-#include <netpacket/packet.h>
+#include <arpa/inet.h>
+#include <ctype.h>
+#include <err.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <getopt.h>
+#include <ifaddrs.h>
+#include <inttypes.h>
+#include <limits.h>
+#include <netdb.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+#if defined(__linux__)
+#define NU_HAVE_AF_PACKET 1
 #include <netinet/ether.h>
-#else
+#include <netpacket/packet.h>
+#elif defined(__FreeBSD__)
+#define NU_HAVE_BPF 1
+#include <sys/sysctl.h>
+
+#include <net/bpf.h>
 #include <net/ethernet.h>
+#include <net/if_dl.h>
+#include <net/route.h>
+#elif defined(__OpenBSD__)
+#define NU_HAVE_BPF 1
+#include <sys/sysctl.h>
+
 #include <net/bpf.h>
 #include <net/if_dl.h>
-#include <sys/sysctl.h>
 #include <net/route.h>
-#include <err.h>
+#include <netinet/if_ether.h>
 #endif
 
 #endif

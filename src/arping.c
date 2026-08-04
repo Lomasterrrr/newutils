@@ -29,19 +29,19 @@ static bool Iflag;
 static char *Iopt;
 static bool _0flag;
 static long long wait = 1000 * 1000000LL; /* timeout */
-static dlt_t *dlt;		  /* socket */
+static dlt_t *dlt;			  /* socket */
 static bool sflag;
 static struct in_addr sopt;
 static bool Sflag;
-static u_char outpack[42]; /* packet for send */
-static struct ether_addr Sopt;
+static uint8_t outpack[42]; /* packet for send */
+static struct ether_addr *Sopt;
 static bool bflag;
 static bool Bflag;
 static bool prstats; /* print last stats? */
 static bool Gflag;
 static bool Nflag;
 static bool tflag;
-static struct ether_addr topt;
+static struct ether_addr *topt;
 static struct in_addr *curtp; /* current target */
 static bool vflag;
 static bool eflag;
@@ -53,7 +53,7 @@ static bool Uflag;
 static bool dflag;
 static bool lflag;
 static struct ether_addr lmac; /* last mac address */
-static size_t npackets;	       /* number of packets (-n, -N) */
+static size_t npackets = 5;    /* number of packets (-n, -N) */
 static size_t ntransmitted;
 static size_t nreceived;
 static size_t nrequest;
@@ -118,26 +118,26 @@ inline static bool
 callback(void *in, size_t n, void *arg)
 {
 	struct in_addr *target = (struct in_addr *)arg;
-	u_char *buf = (u_char *)in;
+	uint8_t *buf = (uint8_t *)in;
 
 	if (n < 42)
 		return 0;
 
-	if (ntohs(*(u_short *)(buf + 12)) != 0x0806)
+	if (ntohs(*(uint16_t *)(buf + 12)) != 0x0806)
 		return 0;
-	if (ntohs(*(u_short *)(buf + 14)) != 1)
+	if (ntohs(*(uint16_t *)(buf + 14)) != 1)
 		return 0;
-	if (ntohs(*(u_short *)(buf + 16)) != 0x0800)
+	if (ntohs(*(uint16_t *)(buf + 16)) != 0x0800)
 		return 0;
 	if (buf[18] != 6 || buf[19] != 4)
 		return 0;
-	if (tflag && (memcmp(buf + 6, &topt, 6) != 0))
+	if (tflag && (memcmp(buf + 6, topt, 6) != 0))
 		return 0;
 
-	switch (ntohs(*(u_short *)(buf + 20))) {
+	switch (ntohs(*(uint16_t *)(buf + 20))) {
 	case 1:
 	case 2:
-		if (*(u_int *)(buf + 28) != target->s_addr)
+		if (*(uint32_t *)(buf + 28) != target->s_addr)
 			return 0;
 
 		if (dflag) {
@@ -155,7 +155,7 @@ callback(void *in, size_t n, void *arg)
 				return 0;
 		}
 
-		if (lmac.__ether_octet[0] == '\n') {
+		if (lmac.nu_ether_octet[0] == '\n') {
 			if (vflag)
 				fprintf(stderr,
 				    "Found mac address: "
@@ -276,12 +276,12 @@ tvrtt(struct timeval *ts_s, struct timeval *ts_e)
  * wireshark(tcpdump), verbose, cisco, default.
  */
 inline static void
-pr_pack(u_char *buf, size_t n, long long rtt, size_t id)
+pr_pack(uint8_t *buf, size_t n, long long rtt, size_t id)
 {
 	char t[65535] = { 0 };
 
 	if (eflag) {
-		switch ((ntohs(*(u_short *)(buf + 20)))) {
+		switch ((ntohs(*(uint16_t *)(buf + 20)))) {
 		case 1:
 			printf("%zu bytes %02x:%02x:%02x:%02x:%02x:%02x"
 			       " > %02x:%02x:%02x:%02x:%02x:%02x ARP Who has"
@@ -336,12 +336,12 @@ pr_pack(u_char *buf, size_t n, long long rtt, size_t id)
 		    buf[1], buf[2], buf[3], buf[4], buf[5], buf[12], buf[13]);
 
 		printf(" %s {%hu 0x%02x%02x %hhu %hhu %hu ",
-		    (((ntohs(*(u_short *)(buf + 20)) == 1 ||
-			  ntohs(*(u_short *)(buf + 20)) == 2) ?
+		    (((ntohs(*(uint16_t *)(buf + 20)) == 1 ||
+			  ntohs(*(uint16_t *)(buf + 20)) == 2) ?
 			    "ARP" :
 			    "RARP")),
-		    ntohs(*(u_short *)(buf + 14)), buf[16], buf[17], buf[18],
-		    buf[19], ntohs(*(u_short *)(buf + 20)));
+		    ntohs(*(uint16_t *)(buf + 14)), buf[16], buf[17], buf[18],
+		    buf[19], ntohs(*(uint16_t *)(buf + 20)));
 
 		printf("%02x:%02x:%02x:%02x:%02x:%02x|%hhu.%hhu.%hhu.%hhu",
 		    buf[22], buf[23], buf[24], buf[25], buf[26], buf[27],
@@ -363,14 +363,14 @@ pr_pack(u_char *buf, size_t n, long long rtt, size_t id)
 		printf("%zu bytes from %s %hhu.%hhu.%hhu.%hhu"
 		       " (%02x:%02x:%02x:%02x:%02x:%02x)",
 		    n,
-		    ((ntohs(*(u_short *)(buf + 20)) == 1) ? "arp-req" :
-			    (ntohs(*(u_short *)(buf + 20)) == 2) ?
-							    "arp-reply" :
-			    (ntohs(*(u_short *)(buf + 20)) == 3) ?
-							    "rarp-req" :
-			    (ntohs(*(u_short *)(buf + 20)) == 4) ?
-							    "rarp-reply" :
-							    "???"),
+		    ((ntohs(*(uint16_t *)(buf + 20)) == 1) ? "arp-req" :
+			    (ntohs(*(uint16_t *)(buf + 20)) == 2) ?
+							     "arp-reply" :
+			    (ntohs(*(uint16_t *)(buf + 20)) == 3) ?
+							     "rarp-req" :
+			    (ntohs(*(uint16_t *)(buf + 20)) == 4) ?
+							     "rarp-reply" :
+							     "???"),
 		    buf[28], buf[29], buf[30], buf[31], buf[22], buf[23],
 		    buf[24], buf[25], buf[26], buf[27]);
 
@@ -400,11 +400,11 @@ pinger(struct in_addr *target)
 	memset(outpack, 0, sizeof(outpack));
 	memset(outpack, 0xff, 6);
 	memcpy(outpack + 6, ifd.src, 6);
-	*(u_short *)(outpack + 12) = htons(0x0806);
-	*(u_short *)(outpack + 14) = htons(0x0001);
-	*(u_short *)(outpack + 16) = htons(0x0800);
+	*(uint16_t *)(outpack + 12) = htons(0x0806);
+	*(uint16_t *)(outpack + 14) = htons(0x0001);
+	*(uint16_t *)(outpack + 16) = htons(0x0800);
 	outpack[18] = 6, outpack[19] = 4;
-	*(u_short *)(outpack + 20) = htons((Aflag) ? 2 : 1);
+	*(uint16_t *)(outpack + 20) = htons((Aflag) ? 2 : 1);
 	memcpy(outpack + 22, ifd.src, 6);
 	memcpy(outpack + 28, ifd.srcip4, 4);
 	memcpy(outpack + 38, target, 4);
@@ -415,9 +415,9 @@ pinger(struct in_addr *target)
 		memset(outpack + 32, 0xff, 6);
 
 	if (tflag) {
-		memcpy(outpack, &topt, 6);
-		memcpy(outpack + 32, &topt, 6);
-	} else if (!bflag && lmac.__ether_octet[0] != '\n') {
+		memcpy(outpack, topt, 6);
+		memcpy(outpack + 32, topt, 6);
+	} else if (!bflag && lmac.nu_ether_octet[0] != '\n') {
 		memcpy(outpack, &lmac, 6);
 		memcpy(outpack + 32, &lmac, 6);
 	}
@@ -449,7 +449,7 @@ pinger(struct in_addr *target)
 inline static void
 loop(struct in_addr *ip)
 {
-	lmac.__ether_octet[0] = '\n';
+	lmac.nu_ether_octet[0] = '\n';
 	ntransmitted = 0;
 	tsum = 0;
 	nbroadcast = 0;
@@ -472,19 +472,19 @@ loop(struct in_addr *ip)
 		 * the received data (pr_pack), delay (sleepns).  */
 
 		struct timeval ts_s, ts_e;
-		u_char buf[2048] = { 0 };
+		uint8_t buf[2048] = { 0 };
 		ssize_t n;
 
 		if (Uflag && !_0flag && !Sflag && !dflag)
-			*(u_int *)(ifd.srcip4) = ip->s_addr;
+			*(uint32_t *)(ifd.srcip4) = ip->s_addr;
 
 		pinger(ip);
 		if ((n = dlt_recv_cb(dlt, buf, sizeof(buf), callback,
-			 (void *)ip, wait, &ts_s, &ts_e)) == -1) {
+			 (void *)ip, wait, &ts_s, &ts_e)) <= 0) {
 			/* There is no reason to believe that he is
 			 * the same; although it is hard to believe
 			 * in change.  */
-			lmac.__ether_octet[0] = '\n';
+			lmac.nu_ether_octet[0] = '\n';
 
 			if ((eflag || Vflag) && !lflag)
 				pr_pack(outpack, sizeof(outpack), 0, 0);
@@ -502,7 +502,7 @@ loop(struct in_addr *ip)
 			nreceived++; /* Packet received.  */
 
 			/* Received ARP request.  */
-			if (ntohs(*(u_short *)(buf + 20)) == 1)
+			if (ntohs(*(uint16_t *)(buf + 20)) == 1)
 				++nrequest;
 
 			/* Received broadcast.  */
@@ -551,7 +551,7 @@ if_setup(void)
 	if (sflag)
 		memcpy(ifd.srcip4, &sopt, 4);
 	if (Sflag)
-		memcpy(ifd.src, &Sopt, 6);
+		memcpy(ifd.src, Sopt, 6);
 	if (vflag)
 		if_output(stderr, &ifd);
 
@@ -624,7 +624,7 @@ main(int c, char **av)
 				    optarg);
 			break;
 		case 't':
-			if (!(ether_aton_r(optarg, &topt)))
+			if (!(topt = ether_aton(optarg)))
 				errx(1, "failed convert \"%s\" in mac", optarg);
 			tflag = 1;
 			break;
@@ -635,7 +635,7 @@ main(int c, char **av)
 			sflag = 1;
 			break;
 		case 'S':
-			if (!(ether_aton_r(optarg, &Sopt)))
+			if (!(Sopt = ether_aton(optarg)))
 				errx(1, "failed convert \"%s\" in mac", optarg);
 			Sflag = 1;
 			break;
@@ -693,16 +693,16 @@ main(int c, char **av)
 			if (!sb)
 				loop(&ip);
 			else {
-				u_char mask[4] = { 0 };
-				u_char net[4] = { 0 };
-				u_short bits;
+				uint8_t mask[4] = { 0 };
+				uint8_t net[4] = { 0 };
+				uint16_t bits;
 				size_t n;
 
 				if (!u_numarg(sb, 0, 32, &bits, sizeof(bits)))
 					errx(1, "invalid bits \"%s\"", sb);
 
 				ip_btom(AF_INET, bits, mask);
-				ip_net((u_char *)&ip, mask, net);
+				ip_net((uint8_t *)&ip, mask, net);
 
 				ip.s_addr = htonl((net[0] << 24) |
 				    (net[1] << 16) | (net[2] << 8) | net[3]);

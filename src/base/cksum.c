@@ -28,276 +28,84 @@
 /* CRC-32C (Castagnoli). Public domain.
  * From libdnet (ip-util.c and crc32ct.h) */
 
-u_long crc_c[256] = {
-	0x00000000L,
-	0xF26B8303L,
-	0xE13B70F7L,
-	0x1350F3F4L,
-	0xC79A971FL,
-	0x35F1141CL,
-	0x26A1E7E8L,
-	0xD4CA64EBL,
-	0x8AD958CFL,
-	0x78B2DBCCL,
-	0x6BE22838L,
-	0x9989AB3BL,
-	0x4D43CFD0L,
-	0xBF284CD3L,
-	0xAC78BF27L,
-	0x5E133C24L,
-	0x105EC76FL,
-	0xE235446CL,
-	0xF165B798L,
-	0x030E349BL,
-	0xD7C45070L,
-	0x25AFD373L,
-	0x36FF2087L,
-	0xC494A384L,
-	0x9A879FA0L,
-	0x68EC1CA3L,
-	0x7BBCEF57L,
-	0x89D76C54L,
-	0x5D1D08BFL,
-	0xAF768BBCL,
-	0xBC267848L,
-	0x4E4DFB4BL,
-	0x20BD8EDEL,
-	0xD2D60DDDL,
-	0xC186FE29L,
-	0x33ED7D2AL,
-	0xE72719C1L,
-	0x154C9AC2L,
-	0x061C6936L,
-	0xF477EA35L,
-	0xAA64D611L,
-	0x580F5512L,
-	0x4B5FA6E6L,
-	0xB93425E5L,
-	0x6DFE410EL,
-	0x9F95C20DL,
-	0x8CC531F9L,
-	0x7EAEB2FAL,
-	0x30E349B1L,
-	0xC288CAB2L,
-	0xD1D83946L,
-	0x23B3BA45L,
-	0xF779DEAEL,
-	0x05125DADL,
-	0x1642AE59L,
-	0xE4292D5AL,
-	0xBA3A117EL,
-	0x4851927DL,
-	0x5B016189L,
-	0xA96AE28AL,
-	0x7DA08661L,
-	0x8FCB0562L,
-	0x9C9BF696L,
-	0x6EF07595L,
-	0x417B1DBCL,
-	0xB3109EBFL,
-	0xA0406D4BL,
-	0x522BEE48L,
-	0x86E18AA3L,
-	0x748A09A0L,
-	0x67DAFA54L,
-	0x95B17957L,
-	0xCBA24573L,
-	0x39C9C670L,
-	0x2A993584L,
-	0xD8F2B687L,
-	0x0C38D26CL,
-	0xFE53516FL,
-	0xED03A29BL,
-	0x1F682198L,
-	0x5125DAD3L,
-	0xA34E59D0L,
-	0xB01EAA24L,
-	0x42752927L,
-	0x96BF4DCCL,
-	0x64D4CECFL,
-	0x77843D3BL,
-	0x85EFBE38L,
-	0xDBFC821CL,
-	0x2997011FL,
-	0x3AC7F2EBL,
-	0xC8AC71E8L,
-	0x1C661503L,
-	0xEE0D9600L,
-	0xFD5D65F4L,
-	0x0F36E6F7L,
-	0x61C69362L,
-	0x93AD1061L,
-	0x80FDE395L,
-	0x72966096L,
-	0xA65C047DL,
-	0x5437877EL,
-	0x4767748AL,
-	0xB50CF789L,
-	0xEB1FCBADL,
-	0x197448AEL,
-	0x0A24BB5AL,
-	0xF84F3859L,
-	0x2C855CB2L,
-	0xDEEEDFB1L,
-	0xCDBE2C45L,
-	0x3FD5AF46L,
-	0x7198540DL,
-	0x83F3D70EL,
-	0x90A324FAL,
-	0x62C8A7F9L,
-	0xB602C312L,
-	0x44694011L,
-	0x5739B3E5L,
-	0xA55230E6L,
-	0xFB410CC2L,
-	0x092A8FC1L,
-	0x1A7A7C35L,
-	0xE811FF36L,
-	0x3CDB9BDDL,
-	0xCEB018DEL,
-	0xDDE0EB2AL,
-	0x2F8B6829L,
-	0x82F63B78L,
-	0x709DB87BL,
-	0x63CD4B8FL,
-	0x91A6C88CL,
-	0x456CAC67L,
-	0xB7072F64L,
-	0xA457DC90L,
-	0x563C5F93L,
-	0x082F63B7L,
-	0xFA44E0B4L,
-	0xE9141340L,
-	0x1B7F9043L,
-	0xCFB5F4A8L,
-	0x3DDE77ABL,
-	0x2E8E845FL,
-	0xDCE5075CL,
-	0x92A8FC17L,
-	0x60C37F14L,
-	0x73938CE0L,
-	0x81F80FE3L,
-	0x55326B08L,
-	0xA759E80BL,
-	0xB4091BFFL,
-	0x466298FCL,
-	0x1871A4D8L,
-	0xEA1A27DBL,
-	0xF94AD42FL,
-	0x0B21572CL,
-	0xDFEB33C7L,
-	0x2D80B0C4L,
-	0x3ED04330L,
-	0xCCBBC033L,
-	0xA24BB5A6L,
-	0x502036A5L,
-	0x4370C551L,
-	0xB11B4652L,
-	0x65D122B9L,
-	0x97BAA1BAL,
-	0x84EA524EL,
-	0x7681D14DL,
-	0x2892ED69L,
-	0xDAF96E6AL,
-	0xC9A99D9EL,
-	0x3BC21E9DL,
-	0xEF087A76L,
-	0x1D63F975L,
-	0x0E330A81L,
-	0xFC588982L,
-	0xB21572C9L,
-	0x407EF1CAL,
-	0x532E023EL,
-	0xA145813DL,
-	0x758FE5D6L,
-	0x87E466D5L,
-	0x94B49521L,
-	0x66DF1622L,
-	0x38CC2A06L,
-	0xCAA7A905L,
-	0xD9F75AF1L,
-	0x2B9CD9F2L,
-	0xFF56BD19L,
-	0x0D3D3E1AL,
-	0x1E6DCDEEL,
-	0xEC064EEDL,
-	0xC38D26C4L,
-	0x31E6A5C7L,
-	0x22B65633L,
-	0xD0DDD530L,
-	0x0417B1DBL,
-	0xF67C32D8L,
-	0xE52CC12CL,
-	0x1747422FL,
-	0x49547E0BL,
-	0xBB3FFD08L,
-	0xA86F0EFCL,
-	0x5A048DFFL,
-	0x8ECEE914L,
-	0x7CA56A17L,
-	0x6FF599E3L,
-	0x9D9E1AE0L,
-	0xD3D3E1ABL,
-	0x21B862A8L,
-	0x32E8915CL,
-	0xC083125FL,
-	0x144976B4L,
-	0xE622F5B7L,
-	0xF5720643L,
-	0x07198540L,
-	0x590AB964L,
-	0xAB613A67L,
-	0xB831C993L,
-	0x4A5A4A90L,
-	0x9E902E7BL,
-	0x6CFBAD78L,
-	0x7FAB5E8CL,
-	0x8DC0DD8FL,
-	0xE330A81AL,
-	0x115B2B19L,
-	0x020BD8EDL,
-	0xF0605BEEL,
-	0x24AA3F05L,
-	0xD6C1BC06L,
-	0xC5914FF2L,
-	0x37FACCF1L,
-	0x69E9F0D5L,
-	0x9B8273D6L,
-	0x88D28022L,
-	0x7AB90321L,
-	0xAE7367CAL,
-	0x5C18E4C9L,
-	0x4F48173DL,
-	0xBD23943EL,
-	0xF36E6F75L,
-	0x0105EC76L,
-	0x12551F82L,
-	0xE03E9C81L,
-	0x34F4F86AL,
-	0xC69F7B69L,
-	0xD5CF889DL,
-	0x27A40B9EL,
-	0x79B737BAL,
-	0x8BDCB4B9L,
-	0x988C474DL,
-	0x6AE7C44EL,
-	0xBE2DA0A5L,
-	0x4C4623A6L,
-	0x5F16D052L,
-	0xAD7D5351L,
-};
+#define U32(x) x##U /* constant suffix for 32 bits */
 
-#define CRC32C(c, d) ((c) = ((c) >> 8) ^ crc_c[((c) ^ (d)) & 0xff])
+static uint32_t crc32tab[256] = { U32(0x00000000), U32(0xf26b8303),
+	U32(0xe13b70f7), U32(0x1350f3f4), U32(0xc79a971f), U32(0x35f1141c),
+	U32(0x26a1e7e8), U32(0xd4ca64eb), U32(0x8ad958cf), U32(0x78b2dbcc),
+	U32(0x6be22838), U32(0x9989ab3b), U32(0x4d43cfd0), U32(0xbf284cd3),
+	U32(0xac78bf27), U32(0x5e133c24), U32(0x105ec76f), U32(0xe235446c),
+	U32(0xf165b798), U32(0x030e349b), U32(0xd7c45070), U32(0x25afd373),
+	U32(0x36ff2087), U32(0xc494a384), U32(0x9a879fa0), U32(0x68ec1ca3),
+	U32(0x7bbcef57), U32(0x89d76c54), U32(0x5d1d08bf), U32(0xaf768bbc),
+	U32(0xbc267848), U32(0x4e4dfb4b), U32(0x20bd8ede), U32(0xd2d60ddd),
+	U32(0xc186fe29), U32(0x33ed7d2a), U32(0xe72719c1), U32(0x154c9ac2),
+	U32(0x061c6936), U32(0xf477ea35), U32(0xaa64d611), U32(0x580f5512),
+	U32(0x4b5fa6e6), U32(0xb93425e5), U32(0x6dfe410e), U32(0x9f95c20d),
+	U32(0x8cc531f9), U32(0x7eaeb2fa), U32(0x30e349b1), U32(0xc288cab2),
+	U32(0xd1d83946), U32(0x23b3ba45), U32(0xf779deae), U32(0x05125dad),
+	U32(0x1642ae59), U32(0xe4292d5a), U32(0xba3a117e), U32(0x4851927d),
+	U32(0x5b016189), U32(0xa96ae28a), U32(0x7da08661), U32(0x8fcb0562),
+	U32(0x9c9bf696), U32(0x6ef07595), U32(0x417b1dbc), U32(0xb3109ebf),
+	U32(0xa0406d4b), U32(0x522bee48), U32(0x86e18aa3), U32(0x748a09a0),
+	U32(0x67dafa54), U32(0x95b17957), U32(0xcba24573), U32(0x39c9c670),
+	U32(0x2a993584), U32(0xd8f2b687), U32(0x0c38d26c), U32(0xfe53516f),
+	U32(0xed03a29b), U32(0x1f682198), U32(0x5125dad3), U32(0xa34e59d0),
+	U32(0xb01eaa24), U32(0x42752927), U32(0x96bf4dcc), U32(0x64d4cecf),
+	U32(0x77843d3b), U32(0x85efbe38), U32(0xdbfc821c), U32(0x2997011f),
+	U32(0x3ac7f2eb), U32(0xc8ac71e8), U32(0x1c661503), U32(0xee0d9600),
+	U32(0xfd5d65f4), U32(0x0f36e6f7), U32(0x61c69362), U32(0x93ad1061),
+	U32(0x80fde395), U32(0x72966096), U32(0xa65c047d), U32(0x5437877e),
+	U32(0x4767748a), U32(0xb50cf789), U32(0xeb1fcbad), U32(0x197448ae),
+	U32(0x0a24bb5a), U32(0xf84f3859), U32(0x2c855cb2), U32(0xdeeedfb1),
+	U32(0xcdbe2c45), U32(0x3fd5af46), U32(0x7198540d), U32(0x83f3d70e),
+	U32(0x90a324fa), U32(0x62c8a7f9), U32(0xb602c312), U32(0x44694011),
+	U32(0x5739b3e5), U32(0xa55230e6), U32(0xfb410cc2), U32(0x092a8fc1),
+	U32(0x1a7a7c35), U32(0xe811ff36), U32(0x3cdb9bdd), U32(0xceb018de),
+	U32(0xdde0eb2a), U32(0x2f8b6829), U32(0x82f63b78), U32(0x709db87b),
+	U32(0x63cd4b8f), U32(0x91a6c88c), U32(0x456cac67), U32(0xb7072f64),
+	U32(0xa457dc90), U32(0x563c5f93), U32(0x082f63b7), U32(0xfa44e0b4),
+	U32(0xe9141340), U32(0x1b7f9043), U32(0xcfb5f4a8), U32(0x3dde77ab),
+	U32(0x2e8e845f), U32(0xdce5075c), U32(0x92a8fc17), U32(0x60c37f14),
+	U32(0x73938ce0), U32(0x81f80fe3), U32(0x55326b08), U32(0xa759e80b),
+	U32(0xb4091bff), U32(0x466298fc), U32(0x1871a4d8), U32(0xea1a27db),
+	U32(0xf94ad42f), U32(0x0b21572c), U32(0xdfeb33c7), U32(0x2d80b0c4),
+	U32(0x3ed04330), U32(0xccbbc033), U32(0xa24bb5a6), U32(0x502036a5),
+	U32(0x4370c551), U32(0xb11b4652), U32(0x65d122b9), U32(0x97baa1ba),
+	U32(0x84ea524e), U32(0x7681d14d), U32(0x2892ed69), U32(0xdaf96e6a),
+	U32(0xc9a99d9e), U32(0x3bc21e9d), U32(0xef087a76), U32(0x1d63f975),
+	U32(0x0e330a81), U32(0xfc588982), U32(0xb21572c9), U32(0x407ef1ca),
+	U32(0x532e023e), U32(0xa145813d), U32(0x758fe5d6), U32(0x87e466d5),
+	U32(0x94b49521), U32(0x66df1622), U32(0x38cc2a06), U32(0xcaa7a905),
+	U32(0xd9f75af1), U32(0x2b9cd9f2), U32(0xff56bd19), U32(0x0d3d3e1a),
+	U32(0x1e6dcdee), U32(0xec064eed), U32(0xc38d26c4), U32(0x31e6a5c7),
+	U32(0x22b65633), U32(0xd0ddd530), U32(0x0417b1db), U32(0xf67c32d8),
+	U32(0xe52cc12c), U32(0x1747422f), U32(0x49547e0b), U32(0xbb3ffd08),
+	U32(0xa86f0efc), U32(0x5a048dff), U32(0x8ecee914), U32(0x7ca56a17),
+	U32(0x6ff599e3), U32(0x9d9e1ae0), U32(0xd3d3e1ab), U32(0x21b862a8),
+	U32(0x32e8915c), U32(0xc083125f), U32(0x144976b4), U32(0xe622f5b7),
+	U32(0xf5720643), U32(0x07198540), U32(0x590ab964), U32(0xab613a67),
+	U32(0xb831c993), U32(0x4a5a4a90), U32(0x9e902e7b), U32(0x6cfbad78),
+	U32(0x7fab5e8c), U32(0x8dc0dd8f), U32(0xe330a81a), U32(0x115b2b19),
+	U32(0x020bd8ed), U32(0xf0605bee), U32(0x24aa3f05), U32(0xd6c1bc06),
+	U32(0xc5914ff2), U32(0x37faccf1), U32(0x69e9f0d5), U32(0x9b8273d6),
+	U32(0x88d28022), U32(0x7ab90321), U32(0xae7367ca), U32(0x5c18e4c9),
+	U32(0x4f48173d), U32(0xbd23943e), U32(0xf36e6f75), U32(0x0105ec76),
+	U32(0x12551f82), U32(0xe03e9c81), U32(0x34f4f86a), U32(0xc69f7b69),
+	U32(0xd5cf889d), U32(0x27a40b9e), U32(0x79b737ba), U32(0x8bdcb4b9),
+	U32(0x988c474d), U32(0x6ae7c44e), U32(0xbe2da0a5), U32(0x4c4623a6),
+	U32(0x5f16d052), U32(0xad7d5351) };
 
-u_long
-crc32c(u_char *ptr, size_t n)
+uint32_t
+crc32c(uint8_t *buf, size_t buflen)
 {
 	/* Dont't use ~0L.  */
-	u_long crc32 = 0xffffffffL, t;
-	u_char b0, b1, b2, b3;
+	uint32_t crc32 = U32(0xffffffff), t;
+	uint8_t b0, b1, b2, b3;
 
-	for (size_t i = 0; i < n; i++)
-		CRC32C(crc32, ptr[i]);
+	for (size_t i = 0; i < buflen; ++i)
+#define CRC32C(c, d) ((c) = ((c) >> 8) ^ crc32tab[((c) ^ (d)) & 0xff])
+		CRC32C(crc32, buf[i]);
 
 	t = ~crc32;
 
@@ -306,7 +114,8 @@ crc32c(u_char *ptr, size_t n)
 	b2 = (t >> 16) & 0xff;
 	b3 = (t >> 24) & 0xff;
 
-	crc32 = ((b0 << 24) | (b1 << 16) | (b2 << 8) | b3);
+	crc32 = (((uint32_t)b0 << 24) | ((uint32_t)b1 << 16) |
+	    ((uint32_t)b2 << 8) | (uint32_t)b3);
 
 	return crc32;
 }
@@ -314,7 +123,7 @@ crc32c(u_char *ptr, size_t n)
 /* adler32.c -- compute the Adler-32 checksum of a data stream
  * Copyright (C) 1995-2011, 2016 Mark Adler */
 
-#define BASE 65521U
+#define BASE U32(65521)
 #define NMAX 5552
 
 #define DO1(ptr, i)                \
@@ -335,56 +144,25 @@ crc32c(u_char *ptr, size_t n)
 	DO8(ptr, 0); \
 	DO8(ptr, 8);
 
-#if defined(__DIVIDE)
 #define MOD(a)	 a %= BASE
 #define MOD28(a) a %= BASE
 #define MOD63(a) a %= BASE
-#else
-#define CHOP(a)                              \
-	do {                                 \
-		unsigned long tmp = a >> 16; \
-		a &= 0xffffUL;               \
-		a += (tmp << 4) - tmp;       \
-	} while (0)
 
-#define MOD28(a)                   \
-	do {                       \
-		CHOP(a);           \
-		if (a >= BASE)     \
-			a -= BASE; \
-	} while (0)
-#define MOD(a)            \
-	do {              \
-		CHOP(a);  \
-		MOD28(a); \
-	} while (0)
-#define MOD63(a)                                    \
-	do {                                        \
-		off64_t tmp = a >> 32;              \
-		a &= 0xffffffffL;                   \
-		a += (tmp << 8) - (tmp << 5) + tmp; \
-		tmp = a >> 16;                      \
-		a &= 0xffffL;                       \
-		a += (tmp << 4) - tmp;              \
-		tmp = a >> 16;                      \
-		a &= 0xffffL;                       \
-		a += (tmp << 4) - tmp;              \
-		if (a >= BASE)                      \
-			a -= BASE;                  \
-	} while (0)
-#endif
-
-u_int
-adler32(u_int adler, u_char *ptr, size_t n)
+uint32_t
+adler32(uint32_t adler, uint8_t *buf, size_t buflen)
 {
-	u_long sum2;
-	u_int i;
+	uint32_t sum2;
+	uint32_t i;
+
+	if (!buf)
+		/* misra c moment */
+		return U32(1);
 
 	sum2 = (adler >> 16) & 0xffff;
 	adler &= 0xffff;
 
-	if (n == 1) {
-		adler += ptr[0];
+	if (buflen == 1) {
+		adler += *buf;
 		if (adler >= BASE)
 			adler -= BASE;
 		sum2 += adler;
@@ -393,12 +171,9 @@ adler32(u_int adler, u_char *ptr, size_t n)
 		goto out;
 	}
 
-	if (ptr == 0)
-		return 1L;
-
-	if (n < 16) {
-		while (n--) {
-			adler += *ptr++;
+	if (buflen < 16) {
+		while (buflen--) {
+			adler += *buf++;
 			sum2 += adler;
 		}
 		if (adler >= BASE)
@@ -407,28 +182,28 @@ adler32(u_int adler, u_char *ptr, size_t n)
 		goto out;
 	}
 
-	while (n >= NMAX) {
-		n -= NMAX;
+	while (buflen >= NMAX) {
+		buflen -= NMAX;
 		i = NMAX / 16;
 
 		do {
-			DO16(ptr);
-			ptr += 16;
+			DO16(buf);
+			buf += 16;
 		} while (--i);
 
 		MOD(adler);
 		MOD(sum2);
 	}
 
-	if (n) {
-		while (n >= 16) {
-			n -= 16;
-			DO16(ptr);
-			ptr += 16;
+	if (buflen) {
+		while (buflen >= 16) {
+			buflen -= 16;
+			DO16(buf);
+			buf += 16;
 		}
 
-		while (n--) {
-			adler += *ptr++;
+		while (buflen--) {
+			adler += *buf++;
 			sum2 += adler;
 		}
 
@@ -437,72 +212,77 @@ adler32(u_int adler, u_char *ptr, size_t n)
 	}
 
 out:
-	return (adler | ((u_int)sum2 << 16));
+	return (adler | (sum2 << 16));
 }
 
 /* Changed libdnet + nmap.  */
 
-#define in_cksum_carry(x) \
-	(x = (x >> 16) + (x & 0xffff), (~(x + (x >> 16)) & 0xffff))
-
 inline static int
 in_cksum_add(void *ptr, size_t n, int cksum)
 {
-	u_short *p = (u_short *)ptr;
+	uint16_t *p = (uint16_t *)ptr;
 	size_t i = n / 2;
 
 	while (i--)
 		cksum += *p++;
 
-	return (n & 1) ? (cksum += htons((u_short)(*(u_char *)p << 8))) : cksum;
+	return (n & 1) ? (cksum += htons((uint16_t)(*(uint8_t *)p << 8))) :
+			 cksum;
 }
 
-u_short
-in_cksum(u_short *ptr, size_t n)
+uint16_t
+in_cksum(uint16_t *ptr, size_t n)
 {
 	int sum = in_cksum_add(ptr, n, 0);
+
+#define in_cksum_carry(x) \
+	((x) = ((x) >> 16) + ((x) & 0xffff), (~((x) + ((x) >> 16)) & 0xffff))
+
 	return (in_cksum_carry(sum));
 }
 
-u_short
-in_pseudocksum(u_char *src, u_char *dst, u_char proto, u_short len, void *ptr)
+uint16_t
+in_pseudocksum(uint8_t *src, uint8_t *dst, uint8_t proto, uint16_t len,
+    void *ptr)
 {
-	u_char hdr[12];
+	uint8_t hdr[12];
 	int sum;
 
 	memcpy(hdr, src, 4);
 	memcpy(hdr + 4, dst, 4);
-	hdr[8] = 0, hdr[9] = proto;
-	*(u_short *)(hdr + 10) = htons(len);
+	hdr[8] = 0;
+	hdr[9] = proto;
+	*(uint16_t *)(hdr + 10) = htons(len);
 
-	sum = in_cksum_add(hdr, 12, 0);
+	sum = in_cksum_add(hdr, sizeof(hdr), 0);
 	sum = in_cksum_add(ptr, len, sum);
 	sum = in_cksum_carry(sum);
 
 	if (proto == 17 && sum == 0)
 		sum = 0xffff;
 
-	return (u_short)sum;
+	return (uint16_t)sum;
 }
 
-u_short
-in6_pseudocksum(u_char *src, u_char *dst, u_char proto, u_int len, void *ptr)
+uint16_t
+in6_pseudocksum(uint8_t *src, uint8_t *dst, uint8_t proto, uint32_t len,
+    void *ptr)
 {
-	u_char hdr[40];
+	uint8_t hdr[40];
 	int sum;
 
 	memcpy(hdr, src, 16);
 	memcpy(hdr + 16, dst, 16);
-	*(u_int *)(hdr + 32) = htonl(len);
 	memset(hdr + 36, 0, 3);
 	hdr[39] = proto;
+	*(uint32_t *)(hdr + 32) = htonl(len);
 
-	sum = in_cksum_add(hdr, 40, 0);
+	sum = in_cksum_add(hdr, sizeof(hdr), 0);
 	sum = in_cksum_add(ptr, len, sum);
 	sum = in_cksum_carry(sum);
 
 	if (proto == 17 && sum == 0)
 		sum = 0xffff;
 
-	return (u_short)sum;
+	return (uint16_t)sum;
 }

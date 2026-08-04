@@ -25,13 +25,13 @@
 
 #include "../include/base.h"
 
-static dlt_t *dlt;      /* socket */
+static dlt_t *dlt;	   /* socket */
 static long long interval; /* delay/interval */
 static bool sflag;
 static bool vflag;
 static struct in_addr sopt;
 static bool Sflag;
-static struct ether_addr Sopt;
+static struct ether_addr *Sopt;
 static bool Iflag;
 static char *Iopt;
 static bool prstats; /* print last stats? */
@@ -47,7 +47,7 @@ static int method = IPPROTO_UDP;
 static long long *rtts;
 static bool reached;
 static int curhop;
-static u_short lid; /* last ip id */
+static uint16_t lid; /* last ip id */
 static bool Aflag;
 static bool Pflag;
 static bool pflag;
@@ -67,7 +67,7 @@ static ipaddr_t curtp; /* current target */
 static bool oflag;
 static int oopt;
 static size_t hopid;
-static u_char *payload;
+static uint8_t *payload;
 static size_t payloadlen;
 
 /*
@@ -127,7 +127,7 @@ inline static bool
 callback(void *in, size_t n, void *arg)
 {
 	ipaddr_t *target = (ipaddr_t *)arg;
-	u_char *buf = (u_char *)in;
+	uint8_t *buf = (uint8_t *)in;
 	ssize_t s = 0;
 
 	source.af = target->af;
@@ -135,7 +135,7 @@ callback(void *in, size_t n, void *arg)
 	case AF_INET:
 		if (n < 42)
 			return 0;
-		if (ntohs(*(u_short *)(buf + 12)) != 0x0800)
+		if (ntohs(*(uint16_t *)(buf + 12)) != 0x0800)
 			return 0;
 		if (buf[23] != IPPROTO_ICMP) /* only icmp packets */
 			return 0;
@@ -159,7 +159,7 @@ callback(void *in, size_t n, void *arg)
 				return 0;
 			}
 
-			if (ntohs((*(u_short *)(buf + s + 12))) != lid)
+			if (ntohs((*(uint16_t *)(buf + s + 12))) != lid)
 				return 0;
 
 			memcpy(&source.ip.v4, (buf + s + 24), 4);
@@ -169,9 +169,9 @@ callback(void *in, size_t n, void *arg)
 		/* Or coming from ICMP_ECHO_REPLY, but only when the
 		 * ID and seq match.  */
 		else if (buf[s] == 0) {
-			if (ntohs((*(u_short *)(buf + s + 4))) != lid)
+			if (ntohs((*(uint16_t *)(buf + s + 4))) != lid)
 				return 0;
-			if (ntohs((*(u_short *)(buf + s + 6))) != hopid)
+			if (ntohs((*(uint16_t *)(buf + s + 6))) != hopid)
 				return 0;
 
 			memcpy(&source.ip.v4, (buf + 26), 4);
@@ -183,7 +183,7 @@ callback(void *in, size_t n, void *arg)
 			return 0;
 		if (memcmp((buf + 30), ifd.srcip4, 4) != 0) /* ip dst */
 			return 0;
-		if (ntohs((*(u_short *)(buf + s + 12))) != lid)
+		if (ntohs((*(uint16_t *)(buf + s + 12))) != lid)
 			return 0;
 
 		memcpy(&source.ip.v4, (buf + 26), 4);
@@ -191,7 +191,7 @@ callback(void *in, size_t n, void *arg)
 	case AF_INET6:
 		if (n < 54)
 			return 0;
-		if (ntohs(*(u_short *)(buf + 12)) != 0x86dd)
+		if (ntohs(*(uint16_t *)(buf + 12)) != 0x86dd)
 			return 0;
 		if (buf[20] != IPPROTO_ICMPV6) /* only icmp6 packets */
 			return 0;
@@ -203,8 +203,8 @@ callback(void *in, size_t n, void *arg)
 		/* The same as with IPv4, but there is no protocol
 		 * error.  */
 		if (buf[s] == 1) {
-			const u_int *inner_ipv6_hdr = (const u_int *)(buf + s +
-			    8);
+			const uint32_t *inner_ipv6_hdr =
+			    (const uint32_t *)(buf + s + 8);
 			if ((ntohl(inner_ipv6_hdr[0]) & 0x000FFFFF) != lid)
 				return 0;
 			if (buf[s + 1] == 4) {
@@ -220,9 +220,9 @@ callback(void *in, size_t n, void *arg)
 			reached = 1; /* AEEEE */
 			break;
 		} else if (buf[s] == 129) {
-			if (ntohs((*(u_short *)(buf + s + 4))) != lid)
+			if (ntohs((*(uint16_t *)(buf + s + 4))) != lid)
 				return 0;
-			if (ntohs((*(u_short *)(buf + s + 6))) != hopid)
+			if (ntohs((*(uint16_t *)(buf + s + 6))) != hopid)
 				return 0;
 
 			memcpy(source.ip.v6.s6_addr, (buf + 22), 16);
@@ -236,7 +236,8 @@ callback(void *in, size_t n, void *arg)
 		if (memcmp((buf + 38), ifd.srcip6, 16) != 0) /* ip dst */
 			return 0;
 
-		const u_int *inner_ipv6_hdr = (const u_int *)(buf + s + 8);
+		const uint32_t *inner_ipv6_hdr = (const uint32_t *)(buf + s +
+		    8);
 		if ((ntohl(inner_ipv6_hdr[0]) & 0x000FFFFF) != lid)
 			return 0;
 
@@ -327,7 +328,7 @@ resolve_dns(ipaddr_t *target)
 	memset(res, 0, sizeof(res));
 	switch (target->af) {
 	case AF_INET:
-		sin.sin_family = (u_short)target->af;
+		sin.sin_family = (uint16_t)target->af;
 		sin.sin_addr = target->ip.v4;
 		if (getnameinfo((struct sockaddr *)&sin, sizeof(sin), host,
 			sizeof(host), NULL, 0, 0) == 0) {
@@ -336,7 +337,7 @@ resolve_dns(ipaddr_t *target)
 		}
 		break;
 	case AF_INET6:
-		sin6.sin6_family = (u_short)target->af;
+		sin6.sin6_family = (uint16_t)target->af;
 		sin6.sin6_addr = target->ip.v6;
 		if (getnameinfo((struct sockaddr *)&sin6, sizeof(sin6), host,
 			sizeof(host), NULL, 0, 0) == 0) {
@@ -380,11 +381,11 @@ tvrtt(struct timeval *ts_s, struct timeval *ts_e)
  * the options, sends it, and updates statistics.
  */
 inline static void
-sendprobe(ipaddr_t *target, int proto, u_char *data, u_int datalen)
+sendprobe(ipaddr_t *target, int proto, uint8_t *data, uint32_t datalen)
 {
-	u_char outpack[2048] = { 0 };
+	uint8_t outpack[2048] = { 0 };
 	size_t len = 0, s;
-	u_short srcport;
+	uint16_t srcport;
 	ssize_t n;
 
 	len += 34;
@@ -416,20 +417,20 @@ sendprobe(ipaddr_t *target, int proto, u_char *data, u_int datalen)
 
 	memcpy(outpack, ifd.dst, 6);
 	memcpy(outpack + 6, ifd.src, 6);
-	*(u_short *)(outpack + 12) = htons(
+	*(uint16_t *)(outpack + 12) = htons(
 	    (target->af == AF_INET) ? 0x0800 : 0x86dd);
 
 	switch (target->af) {
 	case AF_INET:
 		outpack[14] = (4 << 4) | 5 /*5+(optslen/4)*/; /* version|ihl */
 		outpack[15] = (oflag) ? oopt : 0;	      /* tos */
-		*(u_short *)(outpack + 16) = htons(
-		    (u_short)(len - 14));		 /* tot_len +optslen */
-		*(u_short *)(outpack + 18) = htons(lid); /* id */
-		*(u_short *)(outpack + 20) = htons((u_short)off); /* off */
-		outpack[22] = (u_char)ttl;			  /* ttl */
-		outpack[23] = (u_char)proto;			  /* proto */
-		*(u_short *)(void *)(outpack + 24) = 0;		  /* chksum */
+		*(uint16_t *)(outpack + 16) = htons(
+		    (uint16_t)(len - 14));		  /* tot_len +optslen */
+		*(uint16_t *)(outpack + 18) = htons(lid); /* id */
+		*(uint16_t *)(outpack + 20) = htons((uint16_t)off); /* off */
+		outpack[22] = (uint8_t)ttl;			    /* ttl */
+		outpack[23] = (uint8_t)proto;			    /* proto */
+		*(uint16_t *)(void *)(outpack + 24) = 0;	    /* chksum */
 
 		/* via in caelum */
 		for (n = 0; n < 4; n++)
@@ -439,22 +440,22 @@ sendprobe(ipaddr_t *target, int proto, u_char *data, u_int datalen)
 					     (24 - 8 * n)) &
 			    0xff;
 
-		*(u_short *)(outpack + 24) = in_cksum((u_short *)(outpack + 14),
-		    20);
+		*(uint16_t *)(outpack +
+		    24) = in_cksum((uint16_t *)(outpack + 14), 20);
 		break;
 	case AF_INET6:
 		outpack[14] = ((0x06 << 4) |
 		    ((((oflag) ? oopt : 0) & 0xF0) >> 4)); /* version|tc */
-		outpack[15] = (u_char)(((((oflag) ? oopt : 0) & 0x0F)
-					   << 4) | /* flowlabel */
+		outpack[15] = (uint8_t)(((((oflag) ? oopt : 0) & 0x0F)
+					    << 4) | /* flowlabel */
 		    ((lid & 0xF0000) >> 16));
 		outpack[16] = ((lid & 0x0FF00) >> 8),
 		outpack[17] = ((lid & 0x000FF));
-		*(u_short *)(outpack + 18) = htons(
-		    (u_short)len - (54));    /* payload length */
-		outpack[20] = (u_char)proto; /* nexthdr (protocol) */
-		outpack[21] = (u_char)ttl;   /* hoplimit (ttl) */
-		for (n = 0; n < 16; n++)     /* src+dst */
+		*(uint16_t *)(outpack + 18) = htons(
+		    (uint16_t)len - (54));    /* payload length */
+		outpack[20] = (uint8_t)proto; /* nexthdr (protocol) */
+		outpack[21] = (uint8_t)ttl;   /* hoplimit (ttl) */
+		for (n = 0; n < 16; n++)      /* src+dst */
 			outpack[22 + n] = ifd.srcip6[n],
 				     outpack[22 + 16 + n] =
 					 target->ip.v6.s6_addr[n];
@@ -466,143 +467,143 @@ sendprobe(ipaddr_t *target, int proto, u_char *data, u_int datalen)
 	case IPPROTO_ICMPV6:
 		outpack[s] = (target->af == AF_INET6) ? 128 : 8; /* type */
 		outpack[s + 1] = 0;				 /* code */
-		*(u_short *)(outpack + s + 2) = htons(0);	 /* chksum */
-		*(u_short *)(outpack + s + 4) = htons(lid);	 /* id */
-		*(u_short *)(outpack + s + 6) = htons(hopid);	 /* seq */
+		*(uint16_t *)(outpack + s + 2) = htons(0);	 /* chksum */
+		*(uint16_t *)(outpack + s + 4) = htons(lid);	 /* id */
+		*(uint16_t *)(outpack + s + 6) = htons(hopid);	 /* seq */
 
 		if (data && datalen)
 			memcpy(outpack + s + 8, data, datalen);
 
 		switch (target->af) {
 		case AF_INET:
-			*(u_short *)(outpack + s +
-			    2) = in_cksum((u_short *)(outpack + s),
+			*(uint16_t *)(outpack + s +
+			    2) = in_cksum((uint16_t *)(outpack + s),
 			    (int)(8 + datalen));
 			break;
 		case AF_INET6:
-			*(u_short *)(outpack + s +
+			*(uint16_t *)(outpack + s +
 			    2) = in6_pseudocksum(ifd.srcip6,
-			    (u_char *)&target->ip.v6, IPPROTO_ICMPV6,
-			    (u_int)(8 + datalen), (outpack + s));
+			    (uint8_t *)&target->ip.v6, IPPROTO_ICMPV6,
+			    (uint32_t)(8 + datalen), (outpack + s));
 			break;
 		}
 
 		break;
 	case IPPROTO_TCP:
-		*(u_short *)(outpack + s) = (Pflag) ?
+		*(uint16_t *)(outpack + s) = (Pflag) ?
 		    htons(Popt) :
 		    htons(srcport); /* src port */
-		*(u_short *)(outpack + s + 2) = (pflag) ?
+		*(uint16_t *)(outpack + s + 2) = (pflag) ?
 		    htons(popt) :
 		    htons(dstport + hopid); /* dst port */
 		memcpy(outpack + s + 4,
-		    &(u_int) { htonl(random_range(5, UINT_MAX)) },
-		    sizeof(u_int)); /* seq */
-		memcpy(outpack + s + 8, &(u_int) { htonl(0) },
-		    sizeof(u_int));			      /* ack */
-		outpack[s + 12] = (5 << 4) | (0 & 0x0f);      /* off | res */
-		outpack[s + 13] = 2;			      /* flags */
-		*(u_short *)(outpack + s + 14) = htons(1024); /* window */
-		*(u_short *)(outpack + s + 16) = 0;	      /* chksum */
-		*(u_short *)(outpack + s + 18) = 0;	      /* urp */
+		    &(uint32_t) { htonl(random_range(5, UINT_MAX)) },
+		    sizeof(uint32_t)); /* seq */
+		memcpy(outpack + s + 8, &(uint32_t) { htonl(0) },
+		    sizeof(uint32_t));			       /* ack */
+		outpack[s + 12] = (5 << 4) | (0 & 0x0f);       /* off | res */
+		outpack[s + 13] = 2;			       /* flags */
+		*(uint16_t *)(outpack + s + 14) = htons(1024); /* window */
+		*(uint16_t *)(outpack + s + 16) = 0;	       /* chksum */
+		*(uint16_t *)(outpack + s + 18) = 0;	       /* urp */
 
 		if (data && datalen)
 			memcpy(outpack + s + 20, data, datalen);
 
 		switch (target->af) {
 		case AF_INET:
-			*(u_short *)(outpack + s +
+			*(uint16_t *)(outpack + s +
 			    16) = in_pseudocksum(ifd.srcip4,
-			    (u_char *)&target->ip.v4, (u_char)proto,
-			    (20 + (u_short)datalen), (outpack + s));
+			    (uint8_t *)&target->ip.v4, (uint8_t)proto,
+			    (20 + (uint16_t)datalen), (outpack + s));
 			break;
 		case AF_INET6:
-			*(u_short *)(outpack + s +
+			*(uint16_t *)(outpack + s +
 			    16) = in6_pseudocksum(ifd.srcip6,
-			    (u_char *)&target->ip.v6, (u_char)proto,
-			    (u_int)(20 + datalen), (outpack + s));
+			    (uint8_t *)&target->ip.v6, (uint8_t)proto,
+			    (uint32_t)(20 + datalen), (outpack + s));
 			break;
 		}
 
 		break;
 	case IPPROTO_SCTP:
-		*(u_short *)(outpack + s) = (Pflag) ?
+		*(uint16_t *)(outpack + s) = (Pflag) ?
 		    htons(Popt) :
 		    htons(srcport); /* src port */
-		*(u_short *)(outpack + s + 2) = (pflag) ?
+		*(uint16_t *)(outpack + s + 2) = (pflag) ?
 		    htons(popt) :
 		    htons(dstport + hopid); /* dst port */
-		*(u_int *)(outpack + s + 4) = htonl(
-		    random_range(5, UINT_MAX));		/* vtag */
-		*(u_int *)(outpack + s + 8) = htonl(0); /* chksum */
-		outpack[s + 12] = 0x0a;			/* type */
-		outpack[s + 13] = 0;			/* flags */
-		*(u_short *)(outpack + s + 14) = htons(
-		    4 + (u_short)datalen); /* len */
+		*(uint32_t *)(outpack + s + 4) = htonl(
+		    random_range(5, UINT_MAX));		   /* vtag */
+		*(uint32_t *)(outpack + s + 8) = htonl(0); /* chksum */
+		outpack[s + 12] = 0x0a;			   /* type */
+		outpack[s + 13] = 0;			   /* flags */
+		*(uint16_t *)(outpack + s + 14) = htons(
+		    4 + (uint16_t)datalen); /* len */
 
 		if (data && datalen)
 			memcpy(outpack + s + 16, data, datalen);
 
-		*(u_int *)(outpack + s + 8) = htonl(
+		*(uint32_t *)(outpack + s + 8) = htonl(
 		    adler32(1, (outpack + s) /* final chksum */
 			,
 			16 + datalen));
 		break;
 	case IPPROTO_UDP:
-		*(u_short *)(outpack + s) = (Pflag) ?
+		*(uint16_t *)(outpack + s) = (Pflag) ?
 		    htons(Popt) :
 		    htons(srcport); /* src port */
-		*(u_short *)(outpack + s + 2) = (pflag) ?
+		*(uint16_t *)(outpack + s + 2) = (pflag) ?
 		    htons(popt) :
 		    htons(dstport + hopid); /* dst port */
-		*(u_short *)(outpack + s + 4) = htons(
-		    8 + (u_short)datalen);		  /* len */
-		*(u_short *)(outpack + s + 6) = htons(0); /* chksum */
+		*(uint16_t *)(outpack + s + 4) = htons(
+		    8 + (uint16_t)datalen);		   /* len */
+		*(uint16_t *)(outpack + s + 6) = htons(0); /* chksum */
 
 		if (data && datalen)
 			memcpy(outpack + s + 8, data, datalen);
 
 		switch (target->af) {
 		case AF_INET:
-			*(u_short *)(outpack + s +
+			*(uint16_t *)(outpack + s +
 			    6) = in_pseudocksum(ifd.srcip4,
-			    (u_char *)&target->ip.v4, (u_char)proto,
-			    (8 + (u_short)datalen), (outpack + s));
+			    (uint8_t *)&target->ip.v4, (uint8_t)proto,
+			    (8 + (uint16_t)datalen), (outpack + s));
 			break;
 		case AF_INET6:
-			*(u_short *)(outpack + s +
+			*(uint16_t *)(outpack + s +
 			    6) = in6_pseudocksum(ifd.srcip6,
-			    (u_char *)&target->ip.v6, (u_char)proto,
-			    (u_int)(8 + datalen), (outpack + s));
+			    (uint8_t *)&target->ip.v6, (uint8_t)proto,
+			    (uint32_t)(8 + datalen), (outpack + s));
 			break;
 		}
 
 		break;
 	case IPPROTO_UDPLITE:
-		*(u_short *)(outpack + s) = (Pflag) ?
+		*(uint16_t *)(outpack + s) = (Pflag) ?
 		    htons(Popt) :
 		    htons(srcport); /* src port */
-		*(u_short *)(outpack + s + 2) = (pflag) ?
+		*(uint16_t *)(outpack + s + 2) = (pflag) ?
 		    htons(popt) :
-		    htons(dstport + hopid);		  /* dst port */
-		*(u_short *)(outpack + s + 4) = htons(0); /* checkcrg */
-		*(u_short *)(outpack + s + 6) = htons(0); /* chksum */
+		    htons(dstport + hopid);		   /* dst port */
+		*(uint16_t *)(outpack + s + 4) = htons(0); /* checkcrg */
+		*(uint16_t *)(outpack + s + 6) = htons(0); /* chksum */
 
 		if (data && datalen)
 			memcpy(outpack + s + 8, data, datalen);
 
 		switch (target->af) {
 		case AF_INET:
-			*(u_short *)(outpack + s +
+			*(uint16_t *)(outpack + s +
 			    6) = in_pseudocksum(ifd.srcip4,
-			    (u_char *)&target->ip.v4, (u_char)proto,
-			    (8 + (u_short)datalen), (outpack + s));
+			    (uint8_t *)&target->ip.v4, (uint8_t)proto,
+			    (8 + (uint16_t)datalen), (outpack + s));
 			break;
 		case AF_INET6:
-			*(u_short *)(outpack + s +
+			*(uint16_t *)(outpack + s +
 			    6) = in6_pseudocksum(ifd.srcip6,
-			    (u_char *)&target->ip.v6, (u_char)proto,
-			    (u_int)(8 + datalen), (outpack + s));
+			    (uint8_t *)&target->ip.v6, (uint8_t)proto,
+			    (uint32_t)(8 + datalen), (outpack + s));
 			break;
 		}
 
@@ -656,7 +657,7 @@ loop(ipaddr_t *ip)
 	 * reached or unavailable, we terminate.*/
 	for (; mttl; mttl--) {
 		struct timeval ts_s, ts_e;
-		u_char buf[65535] = { 0 };
+		uint8_t buf[65535] = { 0 };
 		ipaddr_t tmpip = { 0 };
 		bool okttl = 0;
 		ssize_t n;
@@ -668,9 +669,9 @@ loop(ipaddr_t *ip)
 
 		for (hopid = 1; hopid <= ntry; hopid++) {
 			sleepns(interval);
-			sendprobe(ip, method, payload, (u_int)payloadlen);
+			sendprobe(ip, method, payload, (uint32_t)payloadlen);
 			if ((n = dlt_recv_cb(dlt, buf, sizeof(buf), callback,
-				 (void *)ip, wait, &ts_s, &ts_e)) == -1) {
+				 (void *)ip, wait, &ts_s, &ts_e)) <= 0) {
 				/* If the -A flag is set, then we try all
 				 * methods until we get an answer, or until
 				 * they run out.  */
@@ -775,7 +776,7 @@ if_setup(void)
 	if (sflag)
 		memcpy(ifd.srcip4, &sopt, 4);
 	if (Sflag)
-		memcpy(ifd.src, &Sopt, 6);
+		memcpy(ifd.src, Sopt, 6);
 	if (_6flag)
 		memcpy(ifd.srcip6, _6opt.s6_addr, 16);
 	if (vflag)
@@ -805,7 +806,7 @@ main(int c, char **av)
 	signal(SIGINT, finish);
 
 	/* Good method.  */
-	random_init(dev_urandom, NULL);
+	random_init(arc4_random, NULL);
 
 	while ((ch = getopt(c, av,
 		    "I:s:6:o:S:i:P:p:w:m:f:n:H:a:l:v4rdAEYULCh")) != -1) {
@@ -884,7 +885,7 @@ main(int c, char **av)
 				errx(1, "invalid number \"%s\"", optarg);
 			break;
 		case 'H': {
-			u_char *hextmp = NULL;
+			uint8_t *hextmp = NULL;
 			if (!(hextmp = hex_ahtoh(optarg, &payloadlen)))
 				errx(1, "invalid hex string specification");
 			if (!(payload = memcpy(calloc(1, payloadlen), hextmp,
@@ -893,7 +894,7 @@ main(int c, char **av)
 			break;
 		}
 		case 'a':
-			if (!(payload = (u_char *)strdup(optarg)))
+			if (!(payload = (uint8_t *)strdup(optarg)))
 				errx(1, "failed allocated");
 			payloadlen = strlen((char *)payload);
 			break;
@@ -901,7 +902,7 @@ main(int c, char **av)
 			if (!u_numarg(optarg, 0, UINT_MAX, &payloadlen,
 				sizeof(payloadlen)))
 				errx(1, "invalid data len \"%s\"", optarg);
-			if (!(payload = (u_char *)randomstr(payloadlen,
+			if (!(payload = (uint8_t *)randomstr(payloadlen,
 				  DEFAULT_DICTIONARY)))
 				errx(1, "failed generate random data");
 			break;
@@ -922,7 +923,7 @@ main(int c, char **av)
 			sflag = 1;
 			break;
 		case 'S':
-			if (!(ether_aton_r(optarg, &Sopt)))
+			if (!(Sopt = ether_aton(optarg)))
 				errx(1, "failed convert \"%s\" in mac", optarg);
 			Sflag = 1;
 			break;
@@ -963,11 +964,11 @@ main(int c, char **av)
 		if (!sb)
 			loop(&ip);
 		else {
-			u_char mask[16] = { 0 };
-			u_char net[16] = { 0 };
+			uint8_t mask[16] = { 0 };
+			uint8_t net[16] = { 0 };
 			__uint128_t ip6 = 0;
 			__uint128_t n;
-			u_short bits;
+			uint16_t bits;
 			int i;
 
 			if (!u_numarg(sb, 0, (ip.af == AF_INET) ? 32 : 128,
@@ -975,8 +976,8 @@ main(int c, char **av)
 				errx(1, "invalid bits \"%s\"", sb);
 
 			ip_btom(ip.af, bits, mask);
-			ip_net(((ip.af == AF_INET) ? (u_char *)&ip.ip.v4 :
-						     (u_char *)&ip.ip.v6),
+			ip_net(((ip.af == AF_INET) ? (uint8_t *)&ip.ip.v4 :
+						     (uint8_t *)&ip.ip.v6),
 			    mask, net);
 			switch (ip.af) {
 			case AF_INET:
@@ -1006,7 +1007,7 @@ main(int c, char **av)
 			while (n--) {
 				for (i = 15; ip.af == AF_INET6 && i >= 0; i--)
 					ip.ip.v6.s6_addr[i] =
-					    (u_char)((ip6 >> (8 * (15 - i))) &
+					    (uint8_t)((ip6 >> (8 * (15 - i))) &
 						0xFF);
 
 				loop(&ip);

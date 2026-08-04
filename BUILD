@@ -1,23 +1,17 @@
 #!/bin/sh
-
-CFLAGS="-Wall -g -O0"
-[ -f /proc/sys/kernel/osrelease ] && uname -s | grep -q '^Linux$' && CFLAGS="$CFLAGS -D__LINUX"
-
+CFLAGS="-Wall -g -O0 -D_GNU_SOURCE"
 case "$1" in
-	format)
-	if command -v clang-format19 >/dev/null 2>&1; then
-		find src -type f \( -name "*.c" -o -name "*.h" \) -exec clang-format19 -i {} \;
-    	fi
+	# clean
+	clean) rm -f *.o ping arping traceroute
 	;;
 
-	clean) rm -f *.o ping arping traceroute ;;
-
+	# compile
 	*) 
 	cc $CFLAGS -c src/base/*.c
 	cc $CFLAGS -c src/*.c
-	cc $CFLAGS err.o if.o utils.o arping.o -o arping
-	cc $CFLAGS cksum.o random.o err.o if.o utils.o traceroute.o -o traceroute
-	cc $CFLAGS cksum.o random.o err.o if.o utils.o ping.o -o ping
+	cc $CFLAGS if.o utils.o arping.o -o arping
+	cc $CFLAGS cksum.o random.o if.o utils.o traceroute.o -o traceroute
+	cc $CFLAGS cksum.o random.o if.o utils.o ping.o -o ping
         ;;
 esac
 

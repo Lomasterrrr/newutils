@@ -26,14 +26,14 @@
 #include "../../include/base.h"
 
 bool
-u_numarg(const char *nptr, u_long min, u_long max, void *buf, size_t n)
+u_numarg(const char *nptr, uint64_t min, uint64_t max, void *buf, size_t n)
 {
 	char *endptr;
-	u_long val;
+	uint64_t val;
 
 	if (!nptr || !buf || !n)
 		return 0;
-	while (isspace((u_char)*nptr))
+	while (isspace((uint8_t)*nptr))
 		nptr++;
 	if (*nptr == '-')
 		return 0;
@@ -44,7 +44,7 @@ u_numarg(const char *nptr, u_long min, u_long max, void *buf, size_t n)
 		return 0;
 	if (endptr == nptr)
 		return 0;
-	while (isspace((u_char)*endptr))
+	while (isspace((uint8_t)*endptr))
 		endptr++;
 	if (*endptr)
 		return 0;
@@ -52,17 +52,17 @@ u_numarg(const char *nptr, u_long min, u_long max, void *buf, size_t n)
 		return 0;
 
 	switch (n) {
-	case sizeof(u_long):
-		*(u_long *)buf = (u_long)val;
+	case sizeof(uint64_t):
+		*(uint64_t *)buf = (uint64_t)val;
 		break;
-	case sizeof(u_int):
-		*(u_int *)buf = (u_int)val;
+	case sizeof(uint32_t):
+		*(uint32_t *)buf = (uint32_t)val;
 		break;
-	case sizeof(u_short):
-		*(u_short *)buf = (u_short)val;
+	case sizeof(uint16_t):
+		*(uint16_t *)buf = (uint16_t)val;
 		break;
-	case sizeof(u_char):
-		*(u_char *)buf = (u_char)val;
+	case sizeof(uint8_t):
+		*(uint8_t *)buf = (uint8_t)val;
 		break;
 	default:
 		return 0;
@@ -79,7 +79,7 @@ numarg(const char *nptr, long long min, long long max, void *buf, size_t n)
 
 	if (!nptr || !buf || !n)
 		return 0;
-	while (isspace((u_char)*nptr))
+	while (isspace((uint8_t)*nptr))
 		nptr++;
 
 	errno = 0;
@@ -88,7 +88,7 @@ numarg(const char *nptr, long long min, long long max, void *buf, size_t n)
 		return 0;
 	if (endptr == nptr)
 		return 0;
-	while (isspace((u_char)*endptr))
+	while (isspace((uint8_t)*endptr))
 		endptr++;
 	if (*endptr)
 		return 0;
@@ -192,9 +192,9 @@ strtons(const char *ptr)
 }
 
 void
-ip_btom(int af, int bits, u_char *buf)
+ip_btom(int af, int bits, uint8_t *buf)
 {
-	u_int tmp;
+	uint32_t tmp;
 	int n, h;
 
 	switch (af) {
@@ -207,18 +207,20 @@ ip_btom(int af, int bits, u_char *buf)
 		h = bits % 8;
 
 		if (n > 0)
-			memset(buf, 0xff, (u_long)n);
+			memset(buf, 0xff, (uint64_t)n);
 		if (n < 16) {
-			buf[n] = (u_char)(h) ? (u_char)(0xff << (8 - h)) : 0x00;
+			buf[n] = (uint8_t)(h) ? (uint8_t)(0xff << (8 - h)) :
+						0x00;
 			if (n + 1 < 16)
-				memset(buf + n + 1, 0x00, (u_long)(16 - n - 1));
+				memset(buf + n + 1, 0x00,
+				    (uint64_t)(16 - n - 1));
 		}
 		break;
 	}
 }
 
 void
-ip_net(u_char *p, u_char *mask, u_char *buf)
+ip_net(uint8_t *p, uint8_t *mask, uint8_t *buf)
 {
 	int i, j;
 	for (i = 0; i <= 15; i++)
@@ -324,19 +326,19 @@ p128(__uint128_t v)
 {
 	if (v > 9)
 		p128(v / 10);
-	putchar((u_char)(v % 10 + '0'));
+	putchar((uint8_t)(v % 10 + '0'));
 }
 
 /* thanks nmap */
-u_char *
+uint8_t *
 hex_ahtoh(char *txt, size_t *hexlen)
 {
 	char auxbuff[1024] = { 0 };
-	static u_char dst[16384];
+	static uint8_t dst[16384];
 	size_t dstlen = 16384;
 	char *start = NULL;
 	char twobytes[3];
-	u_int i = 0, j = 0;
+	uint32_t i = 0, j = 0;
 
 	if (!txt || !hexlen)
 		return NULL;
@@ -367,7 +369,7 @@ hex_ahtoh(char *txt, size_t *hexlen)
 		twobytes[0] = start[i];
 		twobytes[1] = start[i + 1];
 		twobytes[2] = '\0';
-		dst[j++] = (u_char)strtol(twobytes, NULL, 16);
+		dst[j++] = (uint8_t)strtol(twobytes, NULL, 16);
 	}
 
 	*hexlen = j;
@@ -375,13 +377,13 @@ hex_ahtoh(char *txt, size_t *hexlen)
 }
 
 ssize_t
-ipv6_offset(u_char *buf, size_t n)
+ipv6_offset(uint8_t *buf, size_t n)
 {
 	if (!buf || n < 40)
 		return -1;
 
 	ssize_t off = 40, tmp;
-	u_char nxt = buf[6];
+	uint8_t nxt = buf[6];
 
 	for (;;) {
 		switch (nxt) {

@@ -26,87 +26,118 @@
 #include "../../include/base.h"
 
 struct dlt_handle {
-	int fd;			/* File descriptor.  */
-	u_char buf[DLT_BUFLEN]; /* Read buffer.  */
+	int fd;			 /* File descriptor.  */
+	size_t blen;		 /* Actual kernel buffer size.  */
+	size_t len;		 /* Valid bytes in buf.  */
+	size_t off;		 /* Read cursor into buf.  */
+	uint8_t buf[DLT_BUFLEN]; /* Read buffer.  */
 };
+
+#if defined(NU_HAVE_BPF)
+#ifndef BPF_WORDALIGN
+#define BPF_WORDALIGN(x) (((x) + (sizeof(long) - 1)) & ~(sizeof(long) - 1))
+#endif
+#ifdef SIZEOF_BPF_HDR
+#define DLT_BPF_HDRMIN SIZEOF_BPF_HDR(struct bpf_hdr)
+#else
+#define DLT_BPF_HDRMIN                         \
+	(offsetof(struct bpf_hdr, bh_hdrlen) + \
+	    sizeof(((struct bpf_hdr *)0)->bh_hdrlen))
+#endif
+#endif
 
 dlt_t *
 dlt_open(const char *if_name)
 {
 	dlt_t *dlt = NULL;
-#ifndef __LINUX
-	int n = 0;
-#endif
+	uint32_t n = 0;
 
 	if (!if_name)
 		return NULL;
 	if (!(dlt = calloc(1, sizeof(*dlt))))
 		return NULL;
+	dlt->fd = -1;
 
-	/* This is important.  */
-	memset(dlt, 0, sizeof(*dlt));
-
-#ifdef __LINUX
+#if defined(NU_HAVE_AF_PACKET)
+	if (!(n = if_nametoindex(if_name)))
+		goto err;
 	dlt->fd = socket(PF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
-#else
-	char name[512] = { 0 };
+#elif defined(NU_HAVE_BPF)
+	char name[64] = { 0 };
 
 	if ((dlt->fd = open("/dev/bpf", O_RDWR)) == -1) {
 		if (errno == EACCES)
 			dlt->fd = open("/dev/bpf", O_RDONLY);
-		if (dlt->fd == -1 && errno != ENOENT) {
-			do {
-				/* Brute force /dev/bpf[0-256].  */
-				snprintf(name, sizeof(name), "/dev/bpf%d", n++);
-				if (((dlt->fd = open(name, O_RDWR))) == -1 &&
+		/* No cloning device: brute force /dev/bpf[0-255].  */
+		if (dlt->fd == -1 && errno == ENOENT) {
+			while (dlt->fd < 0 && n < 256) {
+				snprintf(name, sizeof(name), "/dev/bpf%u", n++);
+				if ((dlt->fd = open(name, O_RDWR)) == -1 &&
 				    errno == EACCES)
 					dlt->fd = open(name, O_RDONLY);
-			} while (dlt->fd < 0 && errno == EBUSY && n < 256);
+				if (dlt->fd == -1 && errno == ENOENT)
+					break; /* No more devices.  */
+			}
 		}
 	}
 
-	n = DLT_BUFLEN;
-	if (ioctl(dlt->fd, BIOCSBLEN, (u_int *)&n) < 0)
-		goto err;
-
-	n = 1; /* Leads to a similarity to Linux.  */
-	if (ioctl(dlt->fd, BIOCIMMEDIATE, (u_int *)&n) < 0)
-		goto err;
 #endif
-
 	if (dlt->fd < 0)
 		goto err;
 
-#ifdef __LINUX
-	struct sockaddr_ll sll = { .sll_ifindex = if_nametoindex(if_name),
+#if defined(NU_HAVE_AF_PACKET)
+	struct sockaddr_ll sll = { .sll_ifindex = (int)n,
 		.sll_family = AF_PACKET,
 		.sll_protocol = htons(ETH_P_ALL) };
-	struct packet_mreq mreq = { .mr_ifindex = sll.sll_ifindex,
+	struct packet_mreq mreq = { .mr_ifindex = (int)n,
 		.mr_type = PACKET_MR_PROMISC };
 
 	if (bind(dlt->fd, (struct sockaddr *)&sll, sizeof(sll)) < 0)
-		return 0;
+		goto err;
 
 	setsockopt(dlt->fd, SOL_PACKET, PACKET_ADD_MEMBERSHIP, &mreq,
 	    sizeof(mreq));
-#else
+	dlt->blen = DLT_BUFLEN;
+#elif defined(NU_HAVE_BPF)
+	n = DLT_BUFLEN;
+	if (ioctl(dlt->fd, BIOCSBLEN, &n) < 0)
+		goto err;
+	if (ioctl(dlt->fd, BIOCGBLEN, &n) < 0)
+		goto err;
+	if (n > DLT_BUFLEN) {
+		errno = ENOBUFS;
+		goto err;
+	}
+	dlt->blen = (size_t)n;
+
+	n = 1; /* Leads to a similarity to Linux.  */
+	if (ioctl(dlt->fd, BIOCIMMEDIATE, &n) < 0)
+		goto err;
+
 	struct ifreq ifr = { 0 };
-	snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s", if_name);
+	if ((size_t)snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s",
+		if_name) >= sizeof(ifr.ifr_name)) {
+		errno = ENAMETOOLONG;
+		goto err;
+	}
 
 	if (ioctl(dlt->fd, BIOCSETIF, &ifr) < 0)
 		goto err;
 
 	n = 1;
-	if (ioctl(dlt->fd, BIOCPROMISC, (u_int *)&n) < 0)
+	if (ioctl(dlt->fd, BIOCPROMISC, &n) < 0)
 		goto err;
 #endif
 
 	return dlt;
 
-err:
-	if (dlt)
-		free(dlt);
-
+err: {
+	int save = errno;
+	if (dlt->fd != -1)
+		close(dlt->fd);
+	free(dlt);
+	errno = save;
+}
 	return NULL;
 }
 
@@ -115,7 +146,6 @@ dlt_send(dlt_t *dlt, void *ptr, size_t n)
 {
 	if (!dlt)
 		return -1;
-
 	return write(dlt->fd, ptr, n);
 }
 
@@ -124,36 +154,55 @@ dlt_recv(dlt_t *dlt, void *ptr, size_t n)
 {
 	if (!dlt)
 		return -1;
+	for (;;) {
+#if defined(NU_HAVE_BPF)
+		/* Drain whatever is left from the previous read.  */
+		while (dlt->off + DLT_BPF_HDRMIN <= dlt->len) {
+			uint8_t *p = dlt->buf + dlt->off;
+			size_t avail = dlt->len - dlt->off;
+			struct bpf_hdr bh;
 
-	u_char *p = dlt->buf;
-	ssize_t ret;
-
-	memset(p, 0, DLT_BUFLEN);
-	if ((ret = read(dlt->fd, p, DLT_BUFLEN)) <= 0)
-		return ret;
-
-#ifndef __LINUX
-	if (ret <= (ssize_t)sizeof(struct bpf_hdr))
-		return 0;
-
-	struct bpf_hdr *bh = (struct bpf_hdr *)p;
-
-	/* Paddings.  */
-	if (ret <= (ssize_t)bh->bh_hdrlen)
-		return 0;
-
-	/* Skip bpf header.  */
-	p += bh->bh_hdrlen;
-	ret = (ssize_t)bh->bh_caplen;
+			/* bh may be unaligned after BPF_WORDALIGN on
+			   platforms where the alignment is coarser.  */
+			memcpy(&bh, p,
+			    (avail < sizeof(bh)) ? avail : sizeof(bh));
+			if ((size_t)bh.bh_hdrlen < DLT_BPF_HDRMIN ||
+			    (size_t)bh.bh_hdrlen > avail ||
+			    (size_t)bh.bh_caplen > avail - bh.bh_hdrlen)
+				break; /* Corrupt, drop the rest.  */
+			dlt->off += BPF_WORDALIGN(
+			    (size_t)bh.bh_hdrlen + (size_t)bh.bh_caplen);
+			if (bh.bh_caplen == 0)
+				continue; /* Nothing to hand out.  */
+			p += bh.bh_hdrlen;
+			if (!ptr || !n)
+				return 0; /* Packet consumed, dropped.  */
+			n = (n > (size_t)bh.bh_caplen) ? bh.bh_caplen : n;
+			memcpy(ptr, p, n);
+			return (ssize_t)n;
+		}
+		dlt->off = dlt->len = 0;
 #endif
-
-	if (ptr && n) {
-		n = (n > (size_t)ret) ? (size_t)ret : n;
-		memcpy(ptr, p, n);
-		return (ssize_t)n;
+		ssize_t ret = read(dlt->fd, dlt->buf, dlt->blen);
+		if (ret < 0) {
+			if (errno == EINTR)
+				continue;
+			return -1;
+		}
+		if (ret == 0)
+			return 0;
+#if defined(NU_HAVE_BPF)
+		dlt->len = (size_t)ret;
+		dlt->off = 0;
+#else
+		if (ptr && n) {
+			n = (n > (size_t)ret) ? (size_t)ret : n;
+			memcpy(ptr, dlt->buf, n);
+			return (ssize_t)n;
+		}
+		return 0;
+#endif
 	}
-
-	return 0;
 }
 
 void
@@ -166,11 +215,22 @@ dlt_close(dlt_t *dlt)
 	}
 }
 
+static inline int
+dlt_pending(const dlt_t *dlt)
+{
+#if defined(NU_HAVE_BPF)
+	return dlt->off + DLT_BPF_HDRMIN <= dlt->len;
+#else
+	(void)dlt;
+	return 0;
+#endif
+}
+
 ssize_t
 dlt_recv_cb(dlt_t *dlt, void *buf, size_t n, dlt_rcall_t cb, void *arg,
     long long ns, struct timeval *ts_s, struct timeval *ts_e)
 {
-	if (!dlt || !buf || !n || !cb)
+	if (!dlt || !buf || !n || !cb || ns < 0)
 		return -1;
 
 	struct timespec s = { 0 }, c = { 0 };
@@ -181,56 +241,55 @@ dlt_recv_cb(dlt_t *dlt, void *buf, size_t n, dlt_rcall_t cb, void *arg,
 		gettimeofday(ts_s, NULL);
 
 	for (;;) {
-		struct timeval timeout = { .tv_sec = ns / 1000000000,
-			.tv_usec = (ns % 1000000000) / 1000 };
-		fd_set rfds;
+		if (!dlt_pending(dlt)) {
+			long long left;
 
-		FD_ZERO(&rfds);
-		FD_SET(dlt->fd, &rfds);
+			clock_gettime(CLOCK_MONOTONIC, &c);
+			left = ns -
+			    ((c.tv_sec - s.tv_sec) * 1000000000LL +
+				(c.tv_nsec - s.tv_nsec));
+			if (left <= 0)
+				return 0;
 
-		errno = 0;
-		if ((ret = select(dlt->fd + 1, &rfds, NULL, NULL, &timeout)) ==
-		    -1) {
-			if (errno == EINTR)
-				continue;
-			return -1;
-		} else if (ret == 0)
-			return -1;
+			struct pollfd pfd = { .fd = dlt->fd, .events = POLLIN };
+			int ms = (int)(left / 1000000LL);
+			if (ms == 0)
+				ms = 1;
 
-		errno = 0;
+			ret = poll(&pfd, 1, ms);
+			if (ret == -1) {
+				if (errno == EINTR)
+					continue;
+				return -1;
+			}
+			if (ret == 0)
+				return 0;
+		}
+
 		ret = dlt_recv(dlt, buf, n);
-		if (ts_e)
-			gettimeofday(ts_e, NULL);
-
-		if (ret == 0)
-			continue;
 		if (ret == -1) {
 			if (errno == EINTR)
 				continue;
 			return -1;
 		}
+		if (ret == 0)
+			goto next;
 
-		/* Filtering.  */
-		if (!cb(buf, (size_t)ret, arg)) {
-			clock_gettime(CLOCK_MONOTONIC, &c);
+		if (ts_e)
+			gettimeofday(ts_e, NULL);
 
-			/* Time left; return? */
-			if (((c.tv_sec - s.tv_sec) * 1000000000LL +
-				(c.tv_nsec - s.tv_nsec)) >= ns)
-				return -1;
-
-			continue;
-		}
-
-		return ret;
+		if (cb(buf, (size_t)ret, arg))
+			return ret;
+	next:
+		clock_gettime(CLOCK_MONOTONIC, &c);
+		if (((c.tv_sec - s.tv_sec) * 1000000000LL +
+			(c.tv_nsec - s.tv_nsec)) >= ns)
+			return 0; /* Timed out.  */
 	}
-
-	/* NOTREACHED */
-	return -1;
 }
 
 inline static bool
-__get_dstmac(const char *if_name, int if_index, u_char *gw, u_char *buf)
+__get_dstmac(const char *if_name, int if_index, uint8_t *gw, uint8_t *buf)
 {
 #ifdef __LINUX
 	(void)if_index;
@@ -320,7 +379,7 @@ __get_dstmac(const char *if_name, int if_index, u_char *gw, u_char *buf)
 			continue;
 
 		if (dst && sdl && sdl->sdl_index == if_index) {
-			u_char *mac = (u_char *)LLADDR(sdl);
+			uint8_t *mac = (uint8_t *)LLADDR(sdl);
 			memcpy(buf, mac, 6);
 
 			free(tmp);
@@ -334,7 +393,7 @@ __get_dstmac(const char *if_name, int if_index, u_char *gw, u_char *buf)
 }
 
 inline static bool
-__get_ipv6(const char *if_name, u_char *buf)
+__get_ipv6(const char *if_name, uint8_t *buf)
 {
 	struct ifaddrs *ifap, *ifa;
 
@@ -359,13 +418,13 @@ __get_ipv6(const char *if_name, u_char *buf)
 }
 
 inline static bool
-__get_gate4_to_internet(const char *if_name, int if_index, u_char *buf)
+__get_gate4_to_internet(const char *if_name, int if_index, uint8_t *buf)
 {
 #ifdef __LINUX
 	(void)if_index;
 	char line[2048];
 	char name[512];
-	u_long dst, gw;
+	uint64_t dst, gw;
 	FILE *fp;
 
 	if (!(fp = fopen("/proc/net/route", "r")))
@@ -381,12 +440,12 @@ __get_gate4_to_internet(const char *if_name, int if_index, u_char *buf)
 
 		/* Via in internet.  */
 		if (dst == 0 && !(strcmp(name, if_name))) {
-			gw = ntohl((u_int)gw);
+			gw = ntohl((uint32_t)gw);
 
-			buf[0] = ((u_int)gw >> 24) & 0xff;
-			buf[1] = ((u_int)gw >> 16) & 0xff;
-			buf[2] = ((u_int)gw >> 8) & 0xff;
-			buf[3] = ((u_int)gw & 0xff);
+			buf[0] = ((uint32_t)gw >> 24) & 0xff;
+			buf[1] = ((uint32_t)gw >> 16) & 0xff;
+			buf[2] = ((uint32_t)gw >> 8) & 0xff;
+			buf[3] = ((uint32_t)gw & 0xff);
 
 			fclose(fp);
 			return 1;
@@ -474,7 +533,7 @@ __generic_if_get(const char *if_name, if_data_t *buf)
 
 		if (ioctl(fd, SIOCGIFMTU, &ifr) == 0)
 			buf->mtu = ifr.ifr_mtu;
-#ifdef __LINUX
+#if defined(SIOCGIFHWADDR)
 		/* We get the sender's MAC address; on Linux
 		   via ioctl, on BSD by another system call.  */
 		if (ioctl(fd, SIOCGIFHWADDR, &ifr) == 0)
@@ -508,7 +567,7 @@ __generic_if_get(const char *if_name, if_data_t *buf)
 			    ifa->ifa_addr->sa_family == AF_LINK &&
 			    strcmp(ifa->ifa_name, if_name) == 0) {
 				sdl = (struct sockaddr_dl *)ifa->ifa_addr;
-				u_char *mac = (u_char *)LLADDR(sdl);
+				uint8_t *mac = (uint8_t *)LLADDR(sdl);
 				memcpy(buf->src, mac, 6);
 			}
 		}
@@ -525,23 +584,23 @@ __is_network_sendable(if_data_t *buf)
 	if (!buf)
 		return 0;
 
-#ifdef IFF_UP
+#if defined(IFF_UP)
 	if (!(buf->flags & IFF_UP))
 		return 0;
 #endif
-#ifdef IFF_LOOPBACK
+#if defined(IFF_LOOPBACK)
 	if (buf->flags & IFF_LOOPBACK)
 		return 0;
 #endif
-#ifdef IFF_POINTOPOINT
+#if defined(IFF_POINTOPOINT)
 	if (buf->flags & IFF_POINTOPOINT)
 		return 0;
 #endif
-#ifdef IFF_SLAVE
+#if defined(IFF_SLAVE)
 	if (buf->flags & IFF_SLAVE)
 		return 0;
 #endif
-#ifdef IFF_NOARP
+#if defined(IFF_NOARP)
 	if (buf->flags & IFF_NOARP)
 		return 0;
 #endif
