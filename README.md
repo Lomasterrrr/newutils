@@ -13,6 +13,10 @@ For compile use:
 ```
 ./BUILD
 ```
+For debug use:
+```
+./BUILD debug
+```
 For cleaning:
 ```
 ./BUILD clean
