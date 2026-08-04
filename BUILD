@@ -1,17 +1,31 @@
 #!/bin/sh
-CFLAGS="-Wall -g -O0 -D_GNU_SOURCE"
+set -e
+
+CC=${CC:-cc}
+CFLAGS="-D_GNU_SOURCE"
+LDFLAGS=""
+
+build() {
+	rm -f *.o
+	$CC $CFLAGS -c src/base/*.c
+	$CC $CFLAGS -c src/*.c
+	$CC $CFLAGS $LDFLAGS if.o utils.o arping.o                      -o arping
+	$CC $CFLAGS $LDFLAGS cksum.o random.o if.o utils.o traceroute.o -o traceroute
+	$CC $CFLAGS $LDFLAGS cksum.o random.o if.o utils.o ping.o       -o ping
+}
+
 case "$1" in
-	# clean
-	clean) rm -f *.o ping arping traceroute
-	;;
-
-	# compile
-	*) 
-	cc $CFLAGS -c src/base/*.c
-	cc $CFLAGS -c src/*.c
-	cc $CFLAGS if.o utils.o arping.o -o arping
-	cc $CFLAGS cksum.o random.o if.o utils.o traceroute.o -o traceroute
-	cc $CFLAGS cksum.o random.o if.o utils.o ping.o -o ping
-        ;;
+	clean)
+		rm -f *.o ping arping traceroute
+		;;
+	debug)
+		SAN="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-common"
+		CFLAGS="$CFLAGS -Wall -Wextra -g -O0 $SAN -fno-sanitize-recover=undefined -DDEBUG"
+		LDFLAGS="$SAN"
+		build
+		;;
+	*)
+		CFLAGS="$CFLAGS -O2"
+		build
+		;;
 esac
-
