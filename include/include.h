@@ -60,6 +60,7 @@
 #include <unistd.h>
 
 #if defined(__linux__)
+#define __LINUX		  // XXX
 #define NU_HAVE_AF_PACKET 1
 #include <netinet/ether.h>
 #include <netpacket/packet.h>
